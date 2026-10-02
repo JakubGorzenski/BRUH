@@ -1,3 +1,4 @@
+#include "short_types.h"
 
        |\
      <(.;)
@@ -12,12 +13,6 @@
 ->  make -1 default message response, and -2 close;
 ->  change v2diIsInside() args order ?
 ->  error stack
-->  audio_synth()
-    > noise / sine / triangle / square / saw tooth
-    > LFO ?
-    > volume / frequency
-    > fade-in / -out
-    > //www.youtube.com/watch?v=Le7OHZJ20pE&ab_channel=RyanHedgecock
 ->  parallel(func, void* arg)
 ->  order functions logically
 ->  cleanup function names
@@ -30,7 +25,123 @@
 X>  make file io async
 X>  add file_transfer_remaining()
 
-    IDEAS:
+
+    IDEAS;
+
+typedef struct wave_t {
+    char  cmd_type;
+    wave_fn fn;
+    float vol;
+    float freq; //  +12 for 12hz, -2 for wave '2'
+    float offset;
+}
+
+sound_t sound = {
+    wave_t* wave;
+    float   vol;
+    float   freq;
+    float   time;
+}
+
+
+wave_t instr_sin = {
+    {' ', wave_sin, .5, 0},
+}
+
+sound_t sn[] = {
+    {instr_sin, .5, NOTE_A, .5},
+    {instr_sin, .5, NOTE_B, .5},
+    {instr_sin, .5, NOTE_C, .5},
+    {instr_sin, .5, NOTE_D, .5},
+}
+
+wave_t instrument[] = {
+    {'+', vol = 55},
+    {'*', vol = 2},
+    {'1', wave_sin, vol = 12, NOTE_FREQ},
+
+    {'*', vol = 2},
+    {'+', wave_sin, vol = .5,  -1,  .25},
+    {'+', wave_sin, vol = .25, -1, -.5 },
+    {'+', wave_sin, vol = .5,  -1, -.25},
+    {'+', wave_sin, vol = 1,   -1,  0  },
+    {' ', wave_sin, vol = .25, -1,  .5 },
+}
+
+float wave_sine(float a, float) {
+    return sin(a);
+}
+float wave_saw(float a, float) {
+    return a - (int)a - .5;
+}
+
+enum notes {
+    note_a,
+    note_b,
+    note_c,
+};
+
+typedef float(*wave_fn)(float a, float b);
+
+typedef struct sound {
+    struct wave {
+        wave_fn fn;
+        float (*sfx)(wave_fn fn, float a, float b, float arg);
+        float sfx_arg;
+        struct sound* freq_mod;
+    } wave;
+    float  duration;
+    float  frequency;
+    float  volume;
+} sound;
+typedef struct wave wave;
+
+float multi(wave_fn fn, float a, float b, float arg) {
+    float ret = 0;
+    for(int i = arg; i > 0; i--) {
+        ret += fn(a - i*0.1, b);
+        ret += fn(a + i*0.1, b);
+        ret *= 0.5;
+    }
+    return ret + fn(a, b);
+}
+
+float sine_saw2(float a, float b) {
+    float ret = wave_saw(b);
+    ret *= ret * wave_sine(a);
+    return ret;
+}
+
+wave ins_1 = {
+    sine_saw2,
+    multi, 2,
+    &(sound){(wave){ wave_sine }, .frequency = .1, .volume = 1e3 }
+};
+
+
+
+sound a[] = {
+    {&ins_1, 1, note_a, .5},
+    {NULL,   .5},
+    {&ins_1, -1, note_a, 1},
+    {&ins_1, 3, note_b, .5},
+    {&ins_1, 1, note_c, .5},
+
+    {0},
+};
+
+
+#define AUDIO_SIM(vol, freq, ...) AudioSim(vol, freq, (wave_type){__VA_ARGS__})
+#define AUDIO_PLAY(vol, freq, ...) AudioPlay(vol, freq, (wave_type){__VA_ARGS__})
+
+sint vol = AUDIO_SIM(.5, 1, SINE_WAVE);
+AUDIO_PLAY(.5, 1e6, SIN_WAVE, .vol = vol);
+AUDIO_PLAY(.3, 1e6, SIN_WAVE, .vol = vol, .freq = AUDIO_SIM(23, .2, .func = tan));
+
+
+
+
+
 
 typedef struct {
     sint id;

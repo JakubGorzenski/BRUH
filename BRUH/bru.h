@@ -1,4 +1,5 @@
-/*  C GAME LIBRARY   */
+/*  Buffer Rendering Utility  */
+#include "short_types.h"
 //#include <stdint.h>
 
 
@@ -19,14 +20,16 @@
 #define GET_PIXEL(spr, x, y) ((spr).buffer[(x) + (y) * (spr).real_width])
 
 #define v2di(x, y) (v2di){{(x), (y)}}
+#define v2diV(op, a) (v2di){{op ((a).x), op ((a).y)}}
 #define v2diVV(a, op, b) (v2di){{((a).x) op ((b).x), ((a).y) op ((b).y)}}
 #define v2diVN(a, op, b) (v2di){{((a).x) op (b), ((a).y) op (b)}}
 
-#define STR_CAT(alloc, ...) StrCatList(alloc, sizeof((string[]){__VA_ARGS__})/sizeof(string), (string[]){__VA_ARGS__})
+#define v2df(x, y) (v2df){{(x), (y)}}
+#define v2dfV(op, a) (v2df){{op ((a).x), op ((a).y)}}
+#define v2dfVV(a, op, b) (v2df){{((a).x) op (float)((b).x), ((a).y) op (float)((b).y)}}
+#define v2dfVN(a, op, b) (v2df){{((a).x) op (float)(b), ((a).y) op (float)(b)}}
 
-//#define v2df(x, y) (v2f){{x, y}}
-//#define v2dfVV(a, op, b) v2f(a.x op b.x, a.y op b.y)
-//#define v2dfVN(a, op, b) v2f(a.x op b, a.y op b)
+#define STR_CAT(alloc, ...) StrCatList(alloc, sizeof((string[]){__VA_ARGS__})/sizeof(string), (string[]){__VA_ARGS__})
 
 
 #ifndef NULL
@@ -35,35 +38,32 @@
 
 
 //  data types
-typedef unsigned char       uchar;
-typedef unsigned short      ushort;
-typedef unsigned int        uint;
-typedef unsigned long long  ulong;
-typedef signed   char       schar;
-typedef signed   short      sshort;
-typedef signed   int        sint;
-typedef signed   long long  slong;
-
 typedef void*(*alloc)(sint size);
-
-typedef char*   cstr;
-
-
 
 typedef struct {
     uint raw;
 } pixel;
+
 typedef union {
     struct { sint x; sint y; };
     struct { sint w; sint h; };
     struct { sint width; sint height; };
     ulong all_bits;
 } v2di;
+
+typedef union {
+    struct { float x; float y; };
+    struct { float w; float h; };
+    struct { float width; float height; };
+    ulong all_bits;
+} v2df;
+
 typedef struct {
     char* buffer;
     sint  buffer_size;
     sint  length;
 } string;
+
 
 typedef struct {
     pixel* buffer;
@@ -71,6 +71,7 @@ typedef struct {
     v2di   size;
     sint   real_width;
 } sprite;
+
 typedef struct {
     sint line_height;
     struct {
@@ -79,10 +80,12 @@ typedef struct {
         ulong data;
     } letter['~' - ' ' + 1];
 } font;
+
 typedef struct {
     float* buffer;
     uint buffer_size;
 } sound;
+
 
 typedef struct {
     cstr  window_title;
@@ -92,6 +95,7 @@ typedef struct {
     bool  hide_cursor;
     bool  debug_color;
 } bruh_set;
+
 typedef struct {
     font* font;
     pixel color;
@@ -112,6 +116,7 @@ typedef struct bruh {
     sint in[128];
     v2di mouse;
 } bruh;
+
 
 enum input_key_values {
     KEY_Mod,                //  0   in[KEY_Mod] == KEY_Shift | KEY_Ctrl | KEY_Alt
@@ -244,13 +249,14 @@ bool StrIsEqual(string a, string b);
 slong IntMin(slong a, slong b);
 slong IntMax(slong a, slong b);
 slong IntClamp(slong min, slong val, slong max);
+slong IntAbs(slong a);
 
 
-v2di v2diMin(v2di a, v2di b);
-v2di v2diMax(v2di a, v2di b);
-v2di v2diClamp(v2di min, v2di val, v2di max);
-bool v2diIsEqual(v2di a, v2di b);
-bool v2diIsInside(v2di p, v2di pos, v2di size);
+v2di V2diMin(v2di a, v2di b);
+v2di V2diMax(v2di a, v2di b);
+v2di V2diClamp(v2di min, v2di val, v2di max);
+bool V2diIsEqual(v2di a, v2di b);
+bool V2diIsInside(v2di p, v2di pos, v2di size);
 
 
 sprite SprNew(alloc alloc, v2di size);
@@ -268,6 +274,8 @@ sprite SprCutB(sprite* spr, sint cut_by);
 void draw_pixel(sprite out, v2di pos, pixel color);
 void draw_fill(sprite out, pixel color);
 void draw_spr(sprite out, sprite in);
+void draw_circle(sprite out, sint d, pixel color);
+void draw_line(sprite out, v2di a, v2di b, pixel color);
 void draw_text(sprite out, v2di* cursor, string text, text_set* settings);
 
 

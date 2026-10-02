@@ -333,27 +333,30 @@ slong IntClamp(slong min, slong val, slong max) {
     val = IntMax(val, min);
     return val;
 }
+slong IntAbs(slong a) {
+    return a < 0 ? -a : a;
+}
 
 
-v2di v2diMin(v2di a, v2di b) {
+v2di V2diMin(v2di a, v2di b) {
     a.x = a.x < b.x ? a.x : b.x;
     a.y = a.y < b.y ? a.y : b.y;
     return a;
 }
-v2di v2diMax(v2di a, v2di b) {
+v2di V2diMax(v2di a, v2di b) {
     a.x = a.x > b.x ? a.x : b.x;
     a.y = a.y > b.y ? a.y : b.y;
     return a;
 }
-v2di v2diClamp(v2di min, v2di val, v2di max) {
-    val = v2diMin(val, max);
-    val = v2diMax(val, min);
+v2di V2diClamp(v2di min, v2di val, v2di max) {
+    val = V2diMin(val, max);
+    val = V2diMax(val, min);
     return val;
 }
-bool v2diIsEqual(v2di a, v2di b) {
+bool V2diIsEqual(v2di a, v2di b) {
     return (a.x == b.x) && (a.y == b.y);
 }
-bool v2diIsInside(v2di p, v2di pos, v2di size) {
+bool V2diIsInside(v2di p, v2di pos, v2di size) {
     p = v2diVV(p, -, pos);
 
     if(v2diVN(p, <, 0).all_bits || v2diVV(p, >=, size).all_bits)
@@ -376,12 +379,12 @@ sprite SprNew(alloc alloc, v2di size) {
 
 sprite SprMove(sprite spr, v2di pos) {
     spr.size = v2diVV(spr.size, -, pos);
-    spr.start = v2diMax(v2diVV(spr.start, -, pos), v2di(0, 0));
+    spr.start = V2diMax(v2diVV(spr.start, -, pos), v2di(0, 0));
     spr.buffer += pos.x + pos.y * spr.real_width;
     return spr;
 }
 sprite SprSize(sprite spr, v2di size) {
-    spr.size = v2diMin(spr.size, size);
+    spr.size = V2diMin(spr.size, size);
     return spr;
 }
 sprite SprWin(sprite spr, v2di pos, v2di size) {
@@ -417,7 +420,7 @@ sprite SprCutB(sprite* spr, sint cut_by) {
 
 
 void draw_pixel(sprite out, v2di pos, pixel color) {
-    if(v2diIsInside(pos, out.start, out.size)) {
+    if(V2diIsInside(pos, out.start, out.size)) {
         GET_PIXEL(out, pos.x, pos.y) = color;
     }
 }
@@ -428,12 +431,41 @@ void draw_fill(sprite out, pixel color) {
     }
 }
 void draw_spr(sprite out, sprite in) {
-    v2di size = v2diMin(in.size, out.size);
-    v2di start = v2diMax(in.start, out.start);
+    v2di size = V2diMin(in.size, out.size);
+    v2di start = V2diMax(in.start, out.start);
 
     for(sint y = start.y; y < size.h; y++)
     for(sint x = start.x; x < size.w; x++) {
         GET_PIXEL(out, x, y) = GET_PIXEL(in, x, y);
+    }
+}
+void draw_circle(sprite out, sint d, pixel color) {
+    sint r = d/2;
+    sint even = !(d&1);
+
+    v2di start = v2diVN(out.start, -, r);
+    v2di size  = V2diMin(out.size, v2di(d, d));
+    size  = v2diVN(size, -, r);
+
+    sint r2 = (d*d)/4;
+
+    for(sint y = start.y; y < size.y; y++)
+    for(sint x = start.x; x < size.x; x++) {
+        if(x*x + y*y + even*(x+y) < r2) {
+            GET_PIXEL(out, x + r, y + r) = color;
+        }
+    }
+}
+void draw_line(sprite out, v2di a, v2di b, pixel color) {
+    v2di diff = v2diVV(b, -, a);
+    sint d = IntMax(IntAbs(diff.x), IntAbs(diff.y));
+
+    v2df pos = v2dfV(,a);
+    v2df delta = v2dfVN(diff, /, d);
+
+    for(sint i = 0; i <= d; i++) {
+        draw_pixel(out, v2di(pos.x+.5, pos.y+.5), color);
+        pos = v2dfVV(pos, +, delta);
     }
 }
 void draw_text(sprite out, v2di* cursor, string text, text_set* settings) {
@@ -601,7 +633,7 @@ void draw_text(sprite out, v2di* cursor, string text, text_set* settings) {
         if(invert) {
             for(sint y = used_font->line_height; y >= 0; y--) {
             for(sint x = size.x; x >= 0; x--) {
-                if(v2diIsInside(v2di(x, y), v2di(0, 0), v2diVV(size, +, v2di(0, 1)))) {
+                if(V2diIsInside(v2di(x, y), v2di(0, 0), v2diVV(size, +, v2di(0, 1)))) {
                     if((data & 1) == 0)
                         draw_pixel(out, v2di(x + cursor->x, y + cursor->y), color);
                     data >>= 1;
