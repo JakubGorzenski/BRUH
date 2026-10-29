@@ -8,13 +8,12 @@ static struct {
     //  file_
     cstr exe_path;  //  not needed??
 
-    uint file_index;
-    struct internal_bruh_files {
-        string visible;
-        string internal;
+    struct {
+        string  internal;
+        string* ret;
         OVERLAPPED overlapped;
-    } files[64];
-    sint file_in_transfer;
+    } transfers[64];
+    bool any_transfer;
 
     //  MemTemp
     uchar* MemTemp_buffer;
@@ -229,9 +228,9 @@ int main() {
     v.exe_path = MemGet(file_name_size);
     GetCurrentDirectory(file_name_size, v.exe_path);
 
-    for(uint i = 0; i < sizeof(v.files)/sizeof(v.files[0]); i++) {
-        v.files[i].overlapped.hEvent = CreateEventA(NULL, FALSE, FALSE, NULL);  //  can error
-        if(!v.files[i].overlapped.hEvent)
+    for(uint i = 0; i < sizeof(v.transfers)/sizeof(v.transfers[0]); i++) {
+        v.transfers[i].overlapped.hEvent = CreateEventA(NULL, FALSE, FALSE, NULL);  //  can error
+        if(!v.transfers[i].overlapped.hEvent)
             debug_print(StrC("CreateEventA returned NULL!"));
     }
 
@@ -304,18 +303,15 @@ int main() {
             cursor = ShowCursor(show_cursor);
         }
         {   //  check file io
-        if(v.file_in_transfer != 0) {
-            if(v.file_in_transfer < 0) {
-                debug_print(StrC("WARNING: file_in_transfer < 0"));
-                v.file_in_transfer = 0;
-            } else {
-                for(uint i = 0; i < sizeof(v.files)/sizeof(v.files[0]); i++) {
-                    DWORD wfso = WaitForSingleObject(v.files[i].overlapped.hEvent, 0);
-                    if(!wfso) {
-                        v.file_in_transfer--;
-                        v.files[i].visible = v.files[i].internal;
-                    }
-                }
+        if(v.any_transfer) {
+            v.any_transfer = false;
+            for(uint i = 0; i < sizeof(v.transfers)/sizeof(v.transfers[0]); i++) {
+                DWORD wfso = WaitForSingleObject(v.transfers[i].overlapped.hEvent, 0);
+                if(!wfso) {
+                    *v.transfers[i].ret = v.transfers[i].internal;
+                    v.transfers[i].ret = NULL;
+                } else
+                    v.any_transfer = true;
             }
         }
         }
@@ -424,7 +420,7 @@ void bruh_settings(bruh* bruh, bruh_set settings) {
 
 
 
-void* MemGet(sint size) {
+void* MemGet(slong size) {
     if(size <= 0)
         return NULL;
     return malloc(size);
@@ -432,7 +428,7 @@ void* MemGet(sint size) {
 void  MemFree(void* memory) {
     free(memory);
 }
-void* MemTemp(sint size) {
+void* MemTemp(slong size) {
     if(size <= 0)
         return NULL;
 
@@ -450,15 +446,22 @@ void* MemTemp(sint size) {
 //  0:  file io success
 //  1:  file io error
 //  2:  no free v.files structs !!!
-sint    internal_bruh_file_io(DWORD dwCreationDisposition, DWORD dwDesiredAccess, alloc perm_alloc, sint min_size, string data, string file_name) {
-    struct internal_bruh_files* files = &v.files[v.file_index];
-
-    if(file_is_fetching(&files->visible))   return 2;
+sint internal_bruh_file_io(string* ret, DWORD dwCreationDisposition, DWORD dwDesiredAccess, alloc perm_alloc, sint min_size, string file_name) {
     if(file_name.length + 1 >= MAX_PATH)    return 1;
 
     HANDLE file = CreateFileA(StrToCstr(file_name), dwDesiredAccess, 0, NULL, dwCreationDisposition, FILE_FLAG_OVERLAPPED | FILE_ATTRIBUTE_NORMAL, NULL);
 
     if(file == INVALID_HANDLE_VALUE)        return 1;
+
+    sint i = 0;
+    while(i < 64 && v.transfers[i].ret) i++;
+    if(i >= 64) return 1;
+
+    v.any_transfer = true;
+    string* inter = &v.transfers[i].internal;
+    v.transfers[i].ret = ret;
+    *inter = *ret;
+    *ret = (string){0};
 
     if(dwDesiredAccess == GENERIC_READ) {
         LARGE_INTEGER size = {0};
@@ -471,67 +474,34 @@ sint    internal_bruh_file_io(DWORD dwCreationDisposition, DWORD dwDesiredAccess
             return 1;
         }
 
-        files->visible = StrC("Loading...");
-
-        files->internal = StrNew(perm_alloc, IntMax(size.QuadPart, min_size));
-        files->internal.length = size.QuadPart;
-        ReadFile(file, files->internal.buffer, files->internal.buffer_size, NULL, &files->overlapped);
+        *inter = StrNew(perm_alloc, IntMax(size.QuadPart, min_size));
+        inter->length = size.QuadPart;
+        ReadFile(file, inter->buffer, inter->buffer_size, NULL, &v.transfers[i].overlapped);
     } else {
-        files->visible = StrC("Writing...");
-        WriteFile(file, data.buffer, data.length, NULL, &files->overlapped);
+        WriteFile(file, inter->buffer, inter->length, NULL, &v.transfers[i].overlapped);
     }
-    
+
     CloseHandle(file);
     return 0;
 }
-string* file_load_p(alloc perm_alloc, sint min_size, string file_name) {
-    static string error_ret = (string){.buffer = ""};
-    //  allow for directory listing
-
-    string* ret = &v.files[v.file_index].visible;
-    switch(internal_bruh_file_io(OPEN_EXISTING, GENERIC_READ, perm_alloc, min_size, StrC(""), file_name)) {
-    case 0:
-        break;
-    case 1:
-        *ret = StrNew(perm_alloc, min_size);
-        break;
-    case 2:
-        return &error_ret;
-    default:
-        debug_print(StrC("ERROR: internal_bruh_file_io returned unhandled value!"));
-        return &error_ret;
-    }
-    
-    v.file_in_transfer++;
-    if(++v.file_index >= (sizeof(v.files) / sizeof(v.files[0])))
-        v.file_index = 0;
-    return ret;
+void file_load(string* ret, alloc alloc, slong min_size, string file_name) {
+    internal_bruh_file_io(ret, OPEN_EXISTING, GENERIC_READ, alloc, min_size, file_name);
 }
-bool    file_is_fetching(string* file) {
-    return file->length > file->buffer_size;
+bool file_wait(string* file) {
+    if(file) return !file->buffer;
+    else     return v.any_transfer;
 }
-void    file_save_p(string save, string file_name) {
-    if(!internal_bruh_file_io(CREATE_ALWAYS, GENERIC_WRITE, NULL, 0, save, file_name)) {
-        v.file_in_transfer++;
-        if(++v.file_index >= (sizeof(v.files) / sizeof(v.files[0])))
-            v.file_index = 0;
-    }
+void file_save(string* save, string file_name) {
+    internal_bruh_file_io(save, CREATE_ALWAYS, GENERIC_WRITE, NULL, 0, file_name);
 }
-void    file_append_p(string append, string file_name) {
-    if(!internal_bruh_file_io(OPEN_ALWAYS, FILE_APPEND_DATA, NULL, 0, append, file_name)) {
-        v.file_in_transfer++;
-        if(++v.file_index >= (sizeof(v.files) / sizeof(v.files[0])))
-            v.file_index = 0;
-    }
+void file_append(string* append, string file_name) {
+    internal_bruh_file_io(append, OPEN_ALWAYS, FILE_APPEND_DATA, NULL, 0, file_name);
 }
-void    file_delete(string file_name) {
+void file_delete(string file_name) {
     if(file_name.length + 1 >= MAX_PATH)
         return;     //  can error
 
     DeleteFileA(StrToCstr(file_name));  //  can error
-}
-sint    file_in_transfer(void) {
-    return v.file_in_transfer;
 }
 
 

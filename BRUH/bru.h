@@ -7,15 +7,16 @@
 #define BRUH_LIB
 
 //  macros
-#define BRUH_MAIN(bruh) sint bruh_main(bruh, sint bruh_state) { switch(bruh_state) case 0:
+#define BRUH_MAIN(bruh) sint bruh_main(bruh, sint bruh_state) {switch(bruh_state) case 0:{
 #define BRUH_YIELD do {return __LINE__; case __LINE__:} while(0)
-#define BRUH_END default: return bruh_state < -1 ? 0 : -1; }
+#define BRUH_END default: return bruh_state < -1 ? 0 : -1;}}
 
 #define BRUH_ON_CLOSE case -1
 
 #define BRUH_ACKNOWLEDGE return 0
 #define BRUH_CLOSE return -1
 
+#define STATIC(type, name) static type name; name = (type)
 
 #define GET_PIXEL(spr, x, y) ((spr).buffer[(x) + (y) * (spr).real_width])
 
@@ -30,15 +31,29 @@
 #define v2dfVN(a, op, b) (v2df){{((a).x) op (float)(b), ((a).y) op (float)(b)}}
 
 #define STR_CAT(alloc, ...) StrCatList(alloc, sizeof((string[]){__VA_ARGS__})/sizeof(string), (string[]){__VA_ARGS__})
+#define STR(var) _Generic(var, char*: StrC, slong: StrInt, sint: StrInt, sshort: StrInt, schar: StrInt, double: StrFloat, float: StrFloat, v2di: StrV2di)(var)
+#define STRING(a, ...) STR_CAT(MemTemp, STR(a) __VA_OPT__(, STRING_1(__VA_ARGS__)))
+#define STRING_1(a, ...) STR(a) __VA_OPT__(, STRING_2(__VA_ARGS__))
+#define STRING_2(a, ...) STR(a) __VA_OPT__(, STRING_3(__VA_ARGS__))
+#define STRING_3(a, ...) STR(a) __VA_OPT__(, STRING_4(__VA_ARGS__))
+#define STRING_4(a, ...) STR(a) __VA_OPT__(, STRING_5(__VA_ARGS__))
+#define STRING_5(a, ...) STR(a) __VA_OPT__(, STRING_6(__VA_ARGS__))
+#define STRING_6(a, ...) STR(a) __VA_OPT__(, STRING_7(__VA_ARGS__))
+#define STRING_7(a, ...) STR(a) __VA_OPT__(, STRING_8(__VA_ARGS__))
+#define STRING_8(a, ...) STR(a) __VA_OPT__(, STRING_9(__VA_ARGS__))
+#define STRING_9(a, ...) STR(a) __VA_OPT__(, STRING_A(__VA_ARGS__))
+#define STRING_A(a, ...) STR(a) __VA_OPT__(, STRING_B(__VA_ARGS__))
+#define STRING_B(a, ...) STR(a) __VA_OPT__(, STRING_C(__VA_ARGS__))
+#define STRING_C(a, ...) STR(a) __VA_OPT__(, STRING_D(__VA_ARGS__))
+#define STRING_D(a, ...) STR(a) __VA_OPT__(, STRING_E(__VA_ARGS__))
+#define STRING_E(a, ...) STR(a) __VA_OPT__(, STRING_F(__VA_ARGS__))
+#define STRING_F(a, ...) STR(a) __VA_OPT__(, StrC("< STRING_F >"))
 
-
-#ifndef NULL
-#define NULL (void*)0
-#endif
+//#define ASSERT(cond, ...) if(cond) {} else debug_print(STRING(__FILE__, " ", __LINE__, " " #cond __VA_OPT__(, __VA_ARGS__))) exit(0)
 
 
 //  data types
-typedef void*(*alloc)(sint size);
+typedef void*(*alloc)(slong size);
 
 typedef struct {
     uint raw;
@@ -73,6 +88,14 @@ typedef struct {
 } sprite;
 
 typedef struct {
+    float* buffer;
+    //  uint start;
+    //  uint size;
+    uint buffer_size;   //  real_size
+    //  uint read_head;
+} sound;
+
+typedef struct {
     sint line_height;
     struct {
         sint width;
@@ -80,11 +103,6 @@ typedef struct {
         ulong data;
     } letter['~' - ' ' + 1];
 } font;
-
-typedef struct {
-    float* buffer;
-    uint buffer_size;
-} sound;
 
 
 typedef struct {
@@ -99,7 +117,7 @@ typedef struct {
 typedef struct {
     font* font;
     pixel color;
-    bool  process_special;
+    bool  ignore_special;
     bool  letter_wrap;
     bool  word_wrap;
     bool  bit_8_inverts;
@@ -109,7 +127,7 @@ typedef struct {
 typedef struct bruh {
     //  outputs
     sprite screen;
-    sound audio[3];
+    sound audio;
 
     //  inputs
     uint delta_ms;
@@ -185,17 +203,16 @@ void bruh_settings(bruh* bruh, bruh_set settings);
 
 
 
-void* MemGet(sint size);
+void* MemGet(slong size);
 void  MemFree(void* memory);
-void* MemTemp(sint size);
+void* MemTemp(slong size);
 
 
-string* file_load_p(alloc perm_alloc, sint min_size, string file_name);
-bool    file_is_fetching(string *file);
-void    file_save_p(string save, string file_name);
-void    file_append_p(string append, string file_name);
-void    file_delete(string file_name);
-sint    file_in_transfer(void);
+void file_load  (string* ret, alloc alloc, slong min_size, string file_name);
+bool file_wait  (string* file);
+void file_save  (string* save, string file_name);
+void file_append(string* append, string file_name);
+void file_delete(string file_name);
 
 
 pixel Rgb3(uchar r, uchar g, uchar b);
@@ -251,6 +268,10 @@ slong IntMax(slong a, slong b);
 slong IntClamp(slong min, slong val, slong max);
 slong IntAbs(slong a);
 
+double FloatMin(double a, double b);
+double FloatMax(double a, double b);
+double FloatClamp(double min, double val, double max);
+double FloatAbs(double a);
 
 v2di V2diMin(v2di a, v2di b);
 v2di V2diMax(v2di a, v2di b);

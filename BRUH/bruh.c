@@ -337,6 +337,20 @@ slong IntAbs(slong a) {
     return a < 0 ? -a : a;
 }
 
+double FloatMin(double a, double b) {
+    return a < b ? a : b;
+}
+double FloatMax(double a, double b) {
+    return a > b ? a : b;
+}
+double FloatClamp(double min, double val, double max) {
+    val = FloatMin(val, max);
+    val = FloatMax(val, min);
+    return val;
+}
+double FloatAbs(double a) {
+    return a < 0 ? -a : a;
+}
 
 v2di V2diMin(v2di a, v2di b) {
     a.x = a.x < b.x ? a.x : b.x;
@@ -464,7 +478,7 @@ void draw_line(sprite out, v2di a, v2di b, pixel color) {
     v2df delta = v2dfVN(diff, /, d);
 
     for(sint i = 0; i <= d; i++) {
-        draw_pixel(out, v2di(pos.x+.5, pos.y+.5), color);
+        draw_pixel(out, v2diVN(pos, +, 0.5), color);
         pos = v2dfVV(pos, +, delta);
     }
 }
@@ -610,7 +624,7 @@ void draw_text(sprite out, v2di* cursor, string text, text_set* settings) {
             }
         }
         if(ch < ' ' || ch > '~') {
-            if(settings->process_special && ch == '\n') {
+            if(!settings->ignore_special && ch == '\n') {
                 cursor->x = 0;
                 cursor->y += used_font->line_height + 1;
             }

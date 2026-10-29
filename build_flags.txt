@@ -1,0 +1,20 @@
+-o a.exe
+BRUH/bruh.c
+
+--target=x86_64-w64-windows-gnu
+
+-fuse-ld=lld.exe
+
+-std=c23
+
+-Wall
+-Wextra
+-pedantic
+-Wno-empty-body
+
+-D_WIN32_WINNT=0x0A00 "C:/Program Files (x86)/Windows Kits/10/Lib/10.0.22621.0/um/x64/xaudio2.lib"
+
+-lole32
+-lwinmm
+-lgdi32
+-lksuser
