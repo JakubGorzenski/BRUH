@@ -209,7 +209,7 @@ string StrFloat(double f) {
     } while(d >= 1);
 
     if(length >= 9)
-        return STR_CAT(MemTemp, StrFloat(d * 10), StrC("e"), StrInt(length - 1));
+        return STR(d * 10, "e", length - 1);
 
     string ret = StrNew(MemTemp, length + length_frac + sizeof(char));
     if(ret.buffer_size) {
@@ -234,7 +234,7 @@ string StrFloat(double f) {
     return ret;
 }
 string StrV2di(v2di p) {
-    return STR_CAT(MemTemp, StrC("v2di("), StrInt(p.x), StrC(", "), StrInt(p.y), StrC(")"));
+    return STR("v2di(", p.x, ", ", p.y, ")");
 }
 
 string StrNew(alloc alloc, sint size) {
@@ -261,7 +261,12 @@ string StrAppend(string* out, string append) {
 string StrCatList(alloc alloc, uint count, string* str) {
     uint size = 0;
     for(uint i = 0; i < count; i++)
-        size += str[i].length;
+        if(str[i].buffer)
+            size += str[i].length;
+        else {
+            count = i - 1;
+            break;
+        }
     
     string ret = StrNew(alloc, size);
     for(uint i = 0; i < count; i++)
@@ -293,7 +298,7 @@ string StrSub(string str, sint start, sint length) {
 cstr StrToCstr(string str) {
     if(str.buffer[str.length] == '\0')
         return str.buffer;
-    return STR_CAT(MemTemp, str).buffer;
+    return StrCatList(MemTemp, 1, (string[]){str}).buffer;
 }
 
 sint StrFind(string str, string look_for) {
@@ -483,186 +488,141 @@ void draw_line(sprite out, v2di a, v2di b, pixel color) {
     }
 }
 void draw_text(sprite out, v2di* cursor, string text, text_set* settings) {
+    if(!cursor)
+        cursor = &v2di(0, 0);
+
     if(!settings)
-        settings = &(text_set){.color = Rgb(0xffffff)};
+        settings = &(text_set){
+            .color = Rgb(0xffffff),
+            .tab_width = 4,
+        };
 
     pixel color = settings->color;
     font* used_font = settings->font;
     if(!used_font) {
         used_font = &(font){
-            .line_height = 7,
+            .line_height = 8,
             .letter = {
-                //  ' ' -> '/'
-                {3, 7, 0},
-                {1, 2, 0b1'1'1'1'0'1},
-                {3, 6, 0b101'101},
-                {5, 1, 0b01010'01010'11111'01010'11111'01010'01010},
-                {3, 1, 0b010'111'100'111'001'111'010},
-                {5, 2, 0b11001'11010'00100'01011'10011},
-                {5, 2, 0b01000'10100'01101'10010'01101},
-                {1, 6, 0b1'1},
-                {2, 1, 0b01'10'10'10'10'10'01},
-                {2, 1, 0b10'01'01'01'01'01'10},
-                {3, 5, 0b101'010'101},
-                {3, 3, 0b010'111'010},
-                {2, 1, 0b01'10},
-                {3, 4, 0b111},
-                {1, 1, 0b1},
-                {3, 2, 0b001'001'010'010'100'100},
-                //  '0' -> '?'
-                {3, 2, 0b111'101'101'101'111},
-                {3, 2, 0b110'010'010'010'111},
-                {3, 2, 0b111'001'111'100'111},
-                {3, 2, 0b111'001'111'001'111},
-                {3, 2, 0b101'101'111'001'001},
-                {3, 2, 0b111'100'111'001'111},
-                {3, 2, 0b111'100'111'101'111},
-                {3, 2, 0b111'001'001'001'001},
-                {3, 2, 0b111'101'111'101'111},
-                {3, 2, 0b111'101'111'001'111},
-                {1, 3, 0b1'0'0'1},
-                {1, 2, 0b1'0'0'1'1},
-                {3, 2, 0b001'010'100'010'001},
-                {3, 3, 0b111'000'111},
-                {3, 2, 0b100'010'001'010'100},
-                {4, 2, 0b1110'0001'0110'0100'0000'0100},
-                //  '@' -> 'O'
-                {5, 1, 0b01110'10001'10111'10101'10111'10000'01111},
-                {4, 2, 0b0110'1001'1111'1001'1001},
-                {4, 2, 0b1110'1001'1110'1001'1110},
-                {4, 2, 0b0110'1001'1000'1001'0110},
-                {4, 2, 0b1110'1001'1001'1001'1110},
-                {3, 2, 0b111'100'110'100'111},
-                {3, 2, 0b111'100'110'100'100},
-                {4, 2, 0b0110'1000'1011'1001'0110},
-                {4, 2, 0b1001'1001'1111'1001'1001},
-                {3, 2, 0b111'010'010'010'111},
-                {3, 2, 0b111'001'001'001'110},
-                {4, 2, 0b1001'1010'1100'1010'1001},
-                {3, 2, 0b100'100'100'100'111},
-                {5, 2, 0b10001'11011'10101'10001'10001},
-                {5, 2, 0b10001'11001'10101'10011'10001},
-                {4, 2, 0b0110'1001'1001'1001'0110},
-                //  'P' -> '_'
-                {4, 2, 0b1110'1001'1110'1000'1000},
-                {4, 2, 0b0110'1001'1001'1010'0101},
-                {4, 2, 0b1110'1001'1110'1001'1001},
-                {4, 2, 0b0111'1000'1111'0001'1110},
-                {5, 2, 0b11111'00100'00100'00100'00100},
-                {4, 2, 0b1001'1001'1001'1001'0110},
-                {5, 2, 0b10001'10001'01010'01010'00100},
-                {5, 2, 0b10001'10001'10101'11011'10001},
-                {3, 2, 0b101'101'010'101'101},
-                {3, 2, 0b101'101'010'010'010},
-                {4, 2, 0b1111'0001'0110'1000'1111},
-                {2, 2, 0b11'10'10'10'10'11},
-                {3, 2, 0b100'100'010'010'001'001},
-                {2, 2, 0b11'01'01'01'01'11},
-                {3, 6, 0b010'101},
-                {4, 1, 0b1111},
-                //  '`' -> 'o'
-                {2, 6, 0b10'01},
-                {3, 2, 0b011'101'011},
-                {3, 2, 0b100'100'110'101'110},
-                {3, 2, 0b011'100'011},
-                {3, 2, 0b001'001'011'101'011},
-                {3, 1, 0b011'111'100'011},
-                {3, 2, 0b001'010'111'010'010},
-                {3, 1, 0b110'111'001'110},
-                {3, 2, 0b100'100'110'101'101},
-                {3, 2, 0b010'000'110'010'111},
-                {2, 1, 0b01'00'11'01'01'10},
-                {3, 2, 0b100'100'101'110'101},
-                {2, 2, 0b10'10'10'10'01},
-                {5, 2, 0b11010'10101'10101},
-                {3, 2, 0b110'101'101},
-                {3, 2, 0b010'101'010},
-                //  'p' -> '~'
-                {3, 1, 0b110'101'110'100},
-                {3, 1, 0b011'101'011'001},
-                {3, 2, 0b101'110'100},
-                {3, 2, 0b011'100'001'110},
-                {3, 2, 0b010'111'010'010'010},
-                {3, 2, 0b101'101'011},
-                {3, 2, 0b101'101'010},
-                {5, 2, 0b10001'10101'01010},
-                {3, 2, 0b101'010'101},
-                {3, 1, 0b101'101'010'110},
-                {3, 2, 0b111'001'100'111},
-                {3, 1, 0b001'010'010'100'010'010'001},
-                {1, 1, 0b1'1'1'0'1'1'1},
-                {3, 1, 0b100'010'010'001'010'010'100},
-                {5, 3, 0b01000'10101'00010},
+                {1, 7, 0x0},
+                {1, 5, 0x1d},
+                {3, 2, 0x2d},
+                {5, 5, 0xafabea},
+                {3, 5, 0x2eba},
+                {3, 5, 0x52a5},
+                {5, 5, 0x8a364d},
+                {1, 2, 0x3},
+                {2, 7, 0x1aa9},
+                {2, 7, 0x2556},
+                {3, 3, 0x155},
+                {3, 5, 0xba},
+                {1, 6, 0x3},
+                {2, 4, 0x3},
+                {1, 5, 0x1},
+                {3, 5, 0x12a4},
+                {3, 5, 0x3b6e},
+                {3, 5, 0x2c97},
+                {3, 5, 0x62e7},
+                {3, 5, 0x728e},
+                {3, 5, 0x4979},
+                {3, 5, 0x79ce},
+                {3, 5, 0x39ee},
+                {3, 5, 0x72a4},
+                {3, 5, 0x3bee},
+                {3, 5, 0x3bce},
+                {1, 5, 0x9},
+                {1, 6, 0x13},
+                {2, 5, 0x19},
+                {3, 5, 0x1c7},
+                {2, 5, 0x26},
+                {2, 5, 0x262},
+                {4, 5, 0x69b87},
+                {3, 5, 0x2bed},
+                {3, 5, 0x6bae},
+                {3, 5, 0x3923},
+                {3, 5, 0x6b6e},
+                {3, 5, 0x79a7},
+                {3, 5, 0x79a4},
+                {4, 5, 0x78b97},
+                {3, 5, 0x5bed},
+                {3, 5, 0x7497},
+                {3, 5, 0x724e},
+                {3, 5, 0x5bad},
+                {3, 5, 0x4927},
+                {5, 5, 0x11dd6b5},
+                {4, 5, 0x9db99},
+                {4, 5, 0x69996},
+                {3, 5, 0x6ba4},
+                {4, 5, 0x699a5},
+                {3, 5, 0x6bad},
+                {3, 5, 0x39ce},
+                {3, 5, 0x7492},
+                {4, 5, 0x99997},
+                {3, 5, 0x5b6a},
+                {5, 5, 0x118d6aa},
+                {3, 5, 0x5aad},
+                {3, 5, 0x5a92},
+                {3, 6, 0x394a7},
+                {2, 7, 0x3aab},
+                {3, 5, 0x4889},
+                {2, 7, 0x3557},
+                {3, 2, 0x15},
+                {3, 6, 0x7},
+                {5, 2, 0x104},
+                {3, 5, 0xeb},
+                {3, 5, 0x49ae},
+                {3, 5, 0xe3},
+                {3, 5, 0x12eb},
+                {3, 5, 0x7e3},
+                {3, 5, 0x15d2},
+                {3, 7, 0x3ace},
+                {3, 5, 0x49ad},
+                {1, 5, 0x17},
+                {2, 7, 0x1356},
+                {3, 5, 0x4975},
+                {2, 5, 0x2a9},
+                {5, 5, 0x6ab5},
+                {3, 5, 0x1ad},
+                {3, 5, 0xaa},
+                {3, 7, 0x6ba4},
+                {3, 7, 0x3ac9},
+                {3, 5, 0x174},
+                {3, 5, 0xfe},
+                {3, 5, 0x2e92},
+                {3, 5, 0x16b},
+                {3, 5, 0x16a},
+                {5, 5, 0x46aa},
+                {3, 5, 0x155},
+                {3, 7, 0x5ace},
+                {3, 5, 0xee7},
+                {3, 7, 0x52891},
+                {1, 7, 0x7f},
+                {3, 7, 0x112294},
+                {5, 5, 0x22a2},
             },
         };
     }
 
-    if(!cursor)
-        cursor = &v2di(0, 0);
-
     for(sint i = 0; i < text.length; i++) {
-        sint ch = text.buffer[i];
-
-        bool invert = false;
-        if(settings->bit_8_inverts)
-            invert = (ch & 0x80) != 0;
-        ch &= 0x7f;
-
-        if(ch == ' ' && settings->word_wrap) {
-            sint word_width = 0;
-            for(sint j = 1; j < text.length; j++) {
-                char ch = text.buffer[i + j];
-                ch &= 0x7f;
-                if(ch <= ' ' || ch > '~')
-                    break;
-                word_width += used_font->letter[ch - ' '].width + 1;
-            }
-            if(word_width + cursor->x > out.size.w) {
+        uchar ch = text.buffer[i];
+        if(ch < ' ' && !settings->ignore_special) {
+            if     (ch == '\t')
+                cursor->x += settings->tab_width * used_font->letter[0].width;
+            else if(ch == '\n') {
                 cursor->x = 0;
-                cursor->y += used_font->line_height + 1;
-                continue;
+                cursor->y += used_font->line_height;
+                if(cursor->y > out.size.h) return;
             }
-        }
-        if(ch < ' ' || ch > '~') {
-            if(!settings->ignore_special && ch == '\n') {
-                cursor->x = 0;
-                cursor->y += used_font->line_height + 1;
-            }
-            continue;
-        }
-            
-        ch -= ' ';
-
-        v2di size = v2di(
-            used_font->letter[ch].width,
-            used_font->line_height - used_font->letter[ch].offset_y
-        );
-        ulong data = used_font->letter[ch].data;
-
-        if(settings->letter_wrap && cursor->x + size.w > out.size.w) {
-            cursor->x = 0;
-            cursor->y += used_font->line_height + 1;
-        }
-
-        if(invert) {
-            for(sint y = used_font->line_height; y >= 0; y--) {
-            for(sint x = size.x; x >= 0; x--) {
-                if(V2diIsInside(v2di(x, y), v2di(0, 0), v2diVV(size, +, v2di(0, 1)))) {
-                    if((data & 1) == 0)
-                        draw_pixel(out, v2di(x + cursor->x, y + cursor->y), color);
-                    data >>= 1;
-                } else
-                    draw_pixel(out, v2di(x + cursor->x, y + cursor->y), color);
-            }}
-        } else {
-            for(sint y = size.y; data; y--) {
-            for(sint x = size.x - 1; x >= 0; x--) {
+        } else if(' ' <= ch && ch <= '~') {
+            ch -= ' ';
+            ulong data = used_font->letter[ch].data;
+            for(sint y = used_font->letter[ch].start_y; data; y--) {
+            for(sint x = used_font->letter[ch].width;   x > 0; x--) {
                 if(data & 1)
                     draw_pixel(out, v2di(x + cursor->x, y + cursor->y), color);
                 data >>= 1;
             }}
+            cursor->x += used_font->letter[ch].width + 1;
         }
-        cursor->x += size.w + 1;
     }
 }
 

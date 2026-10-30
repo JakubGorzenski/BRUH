@@ -30,24 +30,23 @@
 #define v2dfVV(a, op, b) (v2df){{((a).x) op (float)((b).x), ((a).y) op (float)((b).y)}}
 #define v2dfVN(a, op, b) (v2df){{((a).x) op (float)(b), ((a).y) op (float)(b)}}
 
-#define STR_CAT(alloc, ...) StrCatList(alloc, sizeof((string[]){__VA_ARGS__})/sizeof(string), (string[]){__VA_ARGS__})
-#define STR(var) _Generic(var, char*: StrC, slong: StrInt, sint: StrInt, sshort: StrInt, schar: StrInt, double: StrFloat, float: StrFloat, v2di: StrV2di)(var)
-#define STRING(a, ...) STR_CAT(MemTemp, STR(a) __VA_OPT__(, STRING_1(__VA_ARGS__)))
-#define STRING_1(a, ...) STR(a) __VA_OPT__(, STRING_2(__VA_ARGS__))
-#define STRING_2(a, ...) STR(a) __VA_OPT__(, STRING_3(__VA_ARGS__))
-#define STRING_3(a, ...) STR(a) __VA_OPT__(, STRING_4(__VA_ARGS__))
-#define STRING_4(a, ...) STR(a) __VA_OPT__(, STRING_5(__VA_ARGS__))
-#define STRING_5(a, ...) STR(a) __VA_OPT__(, STRING_6(__VA_ARGS__))
-#define STRING_6(a, ...) STR(a) __VA_OPT__(, STRING_7(__VA_ARGS__))
-#define STRING_7(a, ...) STR(a) __VA_OPT__(, STRING_8(__VA_ARGS__))
-#define STRING_8(a, ...) STR(a) __VA_OPT__(, STRING_9(__VA_ARGS__))
-#define STRING_9(a, ...) STR(a) __VA_OPT__(, STRING_A(__VA_ARGS__))
-#define STRING_A(a, ...) STR(a) __VA_OPT__(, STRING_B(__VA_ARGS__))
-#define STRING_B(a, ...) STR(a) __VA_OPT__(, STRING_C(__VA_ARGS__))
-#define STRING_C(a, ...) STR(a) __VA_OPT__(, STRING_D(__VA_ARGS__))
-#define STRING_D(a, ...) STR(a) __VA_OPT__(, STRING_E(__VA_ARGS__))
-#define STRING_E(a, ...) STR(a) __VA_OPT__(, STRING_F(__VA_ARGS__))
-#define STRING_F(a, ...) STR(a) __VA_OPT__(, StrC("< STRING_F >"))
+#define STR(a, ...) StrCatList(MemTemp, -1, (string[]){STR_ANY(a) __VA_OPT__(, INTERNAL_STRING_1(__VA_ARGS__)), (string){0}})
+#define STR_ANY(var) _Generic(var, char*: StrC, slong: StrInt, sint: StrInt, sshort: StrInt, schar: StrInt, double: StrFloat, float: StrFloat, v2di: StrV2di)(var)
+#define INTERNAL_STRING_1(a, ...) STR_ANY(a) __VA_OPT__(, INTERNAL_STRING_2(__VA_ARGS__))
+#define INTERNAL_STRING_2(a, ...) STR_ANY(a) __VA_OPT__(, INTERNAL_STRING_3(__VA_ARGS__))
+#define INTERNAL_STRING_3(a, ...) STR_ANY(a) __VA_OPT__(, INTERNAL_STRING_4(__VA_ARGS__))
+#define INTERNAL_STRING_4(a, ...) STR_ANY(a) __VA_OPT__(, INTERNAL_STRING_5(__VA_ARGS__))
+#define INTERNAL_STRING_5(a, ...) STR_ANY(a) __VA_OPT__(, INTERNAL_STRING_6(__VA_ARGS__))
+#define INTERNAL_STRING_6(a, ...) STR_ANY(a) __VA_OPT__(, INTERNAL_STRING_7(__VA_ARGS__))
+#define INTERNAL_STRING_7(a, ...) STR_ANY(a) __VA_OPT__(, INTERNAL_STRING_8(__VA_ARGS__))
+#define INTERNAL_STRING_8(a, ...) STR_ANY(a) __VA_OPT__(, INTERNAL_STRING_9(__VA_ARGS__))
+#define INTERNAL_STRING_9(a, ...) STR_ANY(a) __VA_OPT__(, INTERNAL_STRING_A(__VA_ARGS__))
+#define INTERNAL_STRING_A(a, ...) STR_ANY(a) __VA_OPT__(, INTERNAL_STRING_B(__VA_ARGS__))
+#define INTERNAL_STRING_B(a, ...) STR_ANY(a) __VA_OPT__(, INTERNAL_STRING_C(__VA_ARGS__))
+#define INTERNAL_STRING_C(a, ...) STR_ANY(a) __VA_OPT__(, INTERNAL_STRING_D(__VA_ARGS__))
+#define INTERNAL_STRING_D(a, ...) STR_ANY(a) __VA_OPT__(, INTERNAL_STRING_E(__VA_ARGS__))
+#define INTERNAL_STRING_E(a, ...) STR_ANY(a) __VA_OPT__(, INTERNAL_STRING_F(__VA_ARGS__))
+#define INTERNAL_STRING_F(a, ...) STR_ANY(a) __VA_OPT__(, StrC("< STRING_ERROR >"))
 
 //#define ASSERT(cond, ...) if(cond) {} else debug_print(STRING(__FILE__, " ", __LINE__, " " #cond __VA_OPT__(, __VA_ARGS__))) exit(0)
 
@@ -99,7 +98,7 @@ typedef struct {
     sint line_height;
     struct {
         sint width;
-        sint offset_y;
+        sint start_y;
         ulong data;
     } letter['~' - ' ' + 1];
 } font;
@@ -117,10 +116,8 @@ typedef struct {
 typedef struct {
     font* font;
     pixel color;
+    uchar tab_width;
     bool  ignore_special;
-    bool  letter_wrap;
-    bool  word_wrap;
-    bool  bit_8_inverts;
 } text_set;
 
 
@@ -133,6 +130,7 @@ typedef struct bruh {
     uint delta_ms;
     sint in[128];
     v2di mouse;
+    sint mouse_wheel;
 } bruh;
 
 

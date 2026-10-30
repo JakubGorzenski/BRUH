@@ -153,6 +153,12 @@ static LRESULT internal_bruh_win_proc(HWND win, UINT Msg, WPARAM wParam, LPARAM 
       case WM_RBUTTONUP:
         v.bruh.in[KEY_MouseRight] = -1;
         return 0;
+    } case WM_MOUSEWHEEL: {
+        static sint mouse_wheel_dt = 0;
+        mouse_wheel_dt += GET_WHEEL_DELTA_WPARAM(wParam);
+        v.bruh.mouse_wheel = mouse_wheel_dt / WHEEL_DELTA;
+        mouse_wheel_dt %= WHEEL_DELTA;
+        return 0;
     } case WM_KEYDOWN: {
       case WM_SYSKEYDOWN:
         uchar key = v.key_translation[wParam];
@@ -266,6 +272,7 @@ int main() {
         {   //  keyboard + msg
         v.bruh.in[KEY_Pressed] = 0;
         v.bruh.in[KEY_Text] = 0;
+        v.bruh.mouse_wheel = 0;
 
         for(uint i = KEY_MouseLeft; i <= KEY_ArrowDown; i++) {
             if(v.bruh.in[i] > 0)
